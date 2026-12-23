@@ -13,10 +13,11 @@ separate from the repository's validated 12 GiB reference profiles.
   for the same 6 GB of VRAM. Do not plan to use all 6 GB for model weights.
 - 24 GB of system RAM is enough for smaller GGUF models and normal desktop use, but leaves
   limited headroom for large MoE models, Windows, and file cache.
-- The Qwen4-35B-A3B UD-IQ4_XS distribution is documented as 20.5 GB plus 11.5 GB of shards.
-  That exceeds this machine's physical RAM before Windows, context, and runtime overhead.
-  The repository's Qwen4 performance and memory profiles were validated on a 12 GB GPU,
-  not this 6 GB card. **Do not use Qwen4-35B-A3B as the baseline target for this PC.**
+- AtomicChat Qwen4-35B-A3B AD-IQ2_XS is about 24.2 GB decimal across two files. The second
+  file contains the separate PLE / n-gram lookup tensor. This is close to the machine's
+  physical RAM capacity and leaves little room for Windows, context, and runtime overhead.
+  The model card's reported PLE memory test is Linux CPU-only and does not validate Windows
+  memory behavior or RTX 3050 GPU offload. **Do not treat this as a validated profile.**
 - A large page file may prevent some allocation failures, but it does not turn disk into
   practical RAM. Paging model weights from NVMe can make generation extremely slow.
 
@@ -42,17 +43,27 @@ driver version before forcing a backend.
 
 ## Build a Windows CUDA binary for this GPU
 
-The repository now includes a dedicated CMake preset for the RTX 3050's SM86 architecture.
-From a VS 2022 Developer PowerShell with CMake, Ninja, and a compatible CUDA Toolkit installed:
+The repository includes a dedicated CMake preset and a one-command PowerShell build script.
+Install Visual Studio 2022 with Desktop development with C++, CMake, Ninja and a compatible
+CUDA Toolkit, then run from the repository root:
+
+```powershell
+.\scripts\windows\build-rtx3050.ps1 -Jobs 4
+```
+
+To force a clean configure, add `-Clean`. The equivalent manual commands from a VS 2022
+Developer PowerShell are:
 
 ```powershell
 cmake --preset x64-windows-msvc-cuda-sm86-release
-cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4
+cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4 --target bel-server bel-cli
 ```
 
-The preset enables CUDA, FlashAttention, CUDA graphs, and native CPU tuning; it targets SM86
-and leaves the Linux-only Inkling engine disabled. This is a build configuration, not a claim
-that every model or acceleration path is supported on Windows.
+The preset enables CUDA, FlashAttention and CUDA graphs for SM86. It enables
+AVX2 and BMI2 CPU kernels; MSVC's AVX2 code generation also supplies the associated FMA/F16C
+instructions. It avoids compiling only for the CI runner's exact CPU. The Linux-only Inkling
+engine is disabled. This is a build configuration, not a claim that every model or acceleration
+path is supported on Windows.
 
 ## Hardware-aware launch script
 
@@ -69,9 +80,52 @@ Q8_0 KV cache, and automatic fit enabled. You can override the main limits:
 .\scripts\windows\launch-rtx3050.ps1 -Model "D:\Models\your-model.gguf" -Context 2048 -GpuLayers 20
 ```
 
-The default request of up to 99 GPU layers is paired with `--fit on`, allowing the engine to
-reduce offload to fit available memory. If your build reports an unrecognized option, check
-`bel-server --help` for that build before changing flags.
+The default GPU layer setting is `auto`; `--fit on` can reduce offload to fit available
+memory while preserving the configured reserve. If your build reports an unrecognized option,
+check `bel-server --help` for that build before changing flags.
+
+## Experimental AtomicChat Qwen4-35B-A3B AD-IQ2_XS mode
+
+The AtomicChat Qwen4-35B-A3B **AD-IQ2_XS** files total about 24.2 GB decimal (about
+22.6 GiB): shard 1 is about 12.7 GB and shard 2 about 11.5 GB. Shard 2 contains the
+separate PLE / n-gram lookup tensor. This is close to the system's 24 GB physical RAM
+capacity by file size alone, so Windows may page heavily. The model card reports a Linux
+CPU-only memory test, not a Windows or RTX 3050 GPU test. Treat this as an **experimental
+attempt-to-load profile**, not a promise of usable speed or successful loading.
+
+Download both files from the same Hugging Face revision into one directory, then pass shard 1:
+
+```powershell
+.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf"
+```
+
+The launcher detects the second file, keeps routed MoE experts in host memory (`-cmoe`),
+uses mmap-backed lazy loading, Q8_0 KV, automatic GPU fit, and conservative defaults:
+1K context, batch 32, microbatch 16 and a 512 MiB GPU expert cache. These are cautious
+starting values, not measured optimal settings. Confirm in the server log that the separate
+PLE tensor is detected and loaded as expected.
+
+If allocation fails, try:
+
+```powershell
+.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf" -MoeCacheMiB 256 -Context 512 -Batch 32 -MicroBatch 16 -FitTargetMiB 1536
+```
+
+A page file cannot substitute for physical RAM. If Windows pages heavily, generation may be
+extremely slow even when the model eventually loads.
+### Measure the MoE cache rather than guessing
+
+The repository's cache tuner can benchmark cache size and CPU-miss sharing on Windows:
+
+```powershell
+.\scripts\windows\tune-rtx3050-moe-cache.ps1 -Model "D:\Models\Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf" -MaxCacheMiB 768 -WarmModelMiB 2048
+```
+
+It launches several local test runs and saves traces / logs under
+`%LOCALAPPDATA%\Betelgeuse\moe-cache-tune`. The warm-up is capped at 4 GiB by default so
+the tuner does not read the entire multi-shard model into the Windows file cache. Close other
+GPU-heavy applications first and do not use the computer for GPU workloads during calibration.
+Treat the measured result as specific to that model, driver, workload and current machine state.
 
 ## Recommended starting workflow
 
