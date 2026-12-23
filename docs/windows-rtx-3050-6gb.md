@@ -42,12 +42,20 @@ driver version before forcing a backend.
 
 ## Build a Windows CUDA binary for this GPU
 
-The repository now includes a dedicated CMake preset for the RTX 3050's SM86 architecture.
-From a VS 2022 Developer PowerShell with CMake, Ninja, and a compatible CUDA Toolkit installed:
+The repository includes a dedicated CMake preset and a one-command PowerShell build script.
+Install Visual Studio 2022 with Desktop development with C++, CMake, Ninja and a compatible
+CUDA Toolkit, then run from the repository root:
+
+```powershell
+.\scripts\windows\build-rtx3050.ps1 -Jobs 4
+```
+
+To force a clean configure, add `-Clean`. The equivalent manual commands from a VS 2022
+Developer PowerShell are:
 
 ```powershell
 cmake --preset x64-windows-msvc-cuda-sm86-release
-cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4
+cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4 --target bel-server bel-cli
 ```
 
 The preset enables CUDA, FlashAttention and CUDA graphs for SM86. It also enables AVX2,
