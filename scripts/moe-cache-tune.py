@@ -576,6 +576,8 @@ def tune(cmd, out, max_mib, warm_mib=None):
 
     n = 2 * len(CALIB_SHARES)
     small = rnd(0.10 * expert_mib(model))
+    if max_mib and max_mib < small:
+        sys.exit(f"--max-mib {max_mib} is below the minimum calibration cache {small} MiB for this model")
     runs = [run_server(cmd, out, small, 0.0, N_FIRST, 1, f"1/{n}", warm)]
     host, dev, free, used = device_room(open(os.path.join(out, f"run-{small}-0.log"), errors="replace").read())
     room = int(free - used - 512)
