@@ -55,6 +55,7 @@ jobs:
           if ($help -notmatch "--moe-cache-mib") { throw "MoE cache option missing from the Windows server build" }
           $scripts = @(
             "scripts\windows\Betelgeuse-Common.ps1",
+            "scripts\windows\build-rtx3050.ps1",
             "scripts\windows\launch-rtx3050.ps1",
             "scripts\windows\launch-qwen4-35b-rtx3050.ps1",
             "scripts\windows\tune-rtx3050-moe-cache.ps1"
