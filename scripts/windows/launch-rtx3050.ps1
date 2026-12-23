@@ -36,6 +36,10 @@ if (-not $ServerPath) {
         (Join-Path $repoRoot "build-x64-windows-msvc-cuda-sm86-release\bin\bel-server.exe")
     )
     $ServerPath = $candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (-not $ServerPath) {
+        $installedServer = Get-Command "bel-server.exe" -ErrorAction SilentlyContinue
+        if ($installedServer) { $ServerPath = $installedServer.Source }
+    }
 }
 
 if (-not $ServerPath -or -not (Test-Path -LiteralPath $ServerPath -PathType Leaf)) {
