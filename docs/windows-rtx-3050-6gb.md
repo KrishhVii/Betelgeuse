@@ -58,11 +58,11 @@ cmake --preset x64-windows-msvc-cuda-sm86-release
 cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4 --target bel-server bel-cli
 ```
 
-The preset enables CUDA, FlashAttention and CUDA graphs for SM86. It also enables AVX2,
-FMA, BMI2 and F16C CPU kernels, while keeping the binary portable across Ryzen x86-64 systems
-rather than compiling only for the CI runner's exact CPU. The Linux-only Inkling engine is
-disabled. This is a build configuration, not a claim that every model or acceleration path
-is supported on Windows.
+The preset enables CUDA, FlashAttention and CUDA graphs for SM86. It enables
+AVX2 and BMI2 CPU kernels; MSVC's AVX2 code generation also supplies the associated FMA/F16C
+instructions. It avoids compiling only for the CI runner's exact CPU. The Linux-only Inkling
+engine is disabled. This is a build configuration, not a claim that every model or acceleration
+path is supported on Windows.
 
 ## Hardware-aware launch script
 
