@@ -540,7 +540,7 @@ def run_server(cmd, out, mib, share, n_predict, seed, label, warm):
     return r
 
 
-def tune(cmd, out, max_mib):
+def tune(cmd, out, max_mib, warm_mib=None):
     model = next((cmd[i + 1] for i, a in enumerate(cmd[:-1]) if a in ("-m", "--model")), None)
     if model is None:
         sys.exit("the server command needs -m")
@@ -555,12 +555,20 @@ def tune(cmd, out, max_mib):
     warmed = []
 
     def warm():
-        # read an mmap'd model once, so that no run reads it from disk
+        # Warm the file cache once. --warm-mib bounds this on memory-constrained
+        # machines; None preserves the original full-model warm-up behavior.
         if not warmed and load_mode in ("auto", "mmap", "mmap+mlock"):
+            remaining = None if warm_mib is None else max(0, warm_mib) * (1 << 20)
             for p in model_files(model):
+                if remaining == 0:
+                    break
                 with open(p, "rb") as f:
-                    while f.read(64 << 20):
-                        pass
+                    while remaining is None or remaining > 0:
+                        chunk = f.read(64 << 20 if remaining is None else min(64 << 20, remaining))
+                        if not chunk:
+                            break
+                        if remaining is not None:
+                            remaining -= len(chunk)
         warmed.append(True)
 
     def rnd(x):
@@ -572,9 +580,11 @@ def tune(cmd, out, max_mib):
     host, dev, free, used = device_room(open(os.path.join(out, f"run-{small}-0.log"), errors="replace").read())
     room = int(free - used - 512)
     cap = min(max_mib, room) if max_mib else room
-    large = rnd(min(0.30 * host, room))
+    if cap < small:
+        sys.exit(f"cache cap {cap} MiB is below the minimum calibration cache {small} MiB on {dev}")
+    large = rnd(min(0.30 * host, room, cap))
     if large <= small:
-        sys.exit(f"no room on {dev} for a cache larger than {small} MiB")
+        sys.exit(f"no room on {dev} for a calibration cache larger than {small} MiB")
     for i, (mib, share) in enumerate([(small, s) for s in CALIB_SHARES[1:]] + [(large, s) for s in CALIB_SHARES]):
         runs.append(run_server(cmd, out, mib, share, N_CALIB, 2 * i + 3, f"{i + 2}/{n}", warm))
 
@@ -619,6 +629,7 @@ def main():
     ap = argparse.ArgumentParser(description="picks --moe-cache-mib and --moe-cache-cpu-share for a llama-server command",
                                  usage="%(prog)s [--max-mib N] [--out DIR] [--markdown] -- llama-server -m model.gguf -cmoe [args]")
     ap.add_argument("--max-mib", type=int, help="largest cache in MiB (default: what fits)")
+    ap.add_argument("--warm-mib", type=int, help="maximum model data to pre-read into the OS file cache in MiB (default: warm the full model)")
     ap.add_argument("--out", default="moe-cache-tune", help="run directory, reused for the same command (default: moe-cache-tune)")
     ap.add_argument("--markdown", action="store_true", help="Markdown tables")
     ap.add_argument("cmd", nargs=argparse.REMAINDER, help="llama-server command")
@@ -629,7 +640,9 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     FMT["markdown"] = args.markdown
     FMT["tty"] = sys.stdout.isatty() and not args.markdown
-    tune(cmd, args.out, args.max_mib)
+    if args.warm_mib is not None and args.warm_mib < 0:
+        ap.error("--warm-mib must be zero or greater")
+    tune(cmd, args.out, args.max_mib, args.warm_mib)
 
 
 if __name__ == "__main__":
