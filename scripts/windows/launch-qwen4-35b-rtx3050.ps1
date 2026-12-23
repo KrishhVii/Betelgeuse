@@ -70,7 +70,7 @@ $engineArgs += @(
     "--moe-cache-mib", "$MoeCacheMiB",
     "--moe-cache-cpu-share", "$CpuShare",
     "--fit", "on",
-    "--fit-target", "$($FitTargetMiB + $MoeCacheMiB)",
+    "--fit-target", "$FitTargetMiB",
     "--host", "127.0.0.1",
     "--port", "$Port"
 )
@@ -80,7 +80,7 @@ Write-Host "Model:          $resolvedModel"
 Write-Host "Model files:    $($modelFiles.Count) | total size: $([Math]::Round($totalModelBytes / 1GB, 2)) GiB"
 Write-Host "Context:        $Context | batch: $Batch | microbatch: $MicroBatch"
 Write-Host "GPU layers:     automatic fit | headroom after MoE cache: $FitTargetMiB MiB"
-Write-Host "MoE placement:  CPU experts + $MoeCacheMiB MiB GPU cache (fit target includes this cache)"
+Write-Host "MoE placement:  CPU experts + $MoeCacheMiB MiB GPU cache (cache is included in fit measurement)"
 Write-Host "CPU miss share: $CpuShare (leave at 0 until measured by the tuner)"
 Write-Host "KV cache:       Q8_0 / Q8_0 | mmap + lazy model loading"
 Write-Host "Server:         http://127.0.0.1:$Port"
