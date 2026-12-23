@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'rtx-3050-6gb*'
+      - 'rtx3050-rustingstrata-*'
   pull_request:
     branches:
       - main
@@ -58,9 +59,19 @@ jobs:
             "scripts\windows\build-rtx3050.ps1",
             "scripts\windows\launch-rtx3050.ps1",
             "scripts\windows\launch-qwen4-35b-rtx3050.ps1",
+            "scripts\windows\launch-rustingstrata-qwen4-35b-rtx3050.ps1",
             "scripts\windows\tune-rtx3050-moe-cache.ps1"
           )
           foreach ($script in $scripts) {
             $path = Join-Path $env:GITHUB_WORKSPACE $script
             $null = [scriptblock]::Create((Get-Content -LiteralPath $path -Raw))
+          }
+
+      - name: Validate calibrated launcher preserves supplied RustingStrata arguments
+        shell: powershell
+        run: |
+          $path = Join-Path $env:GITHUB_WORKSPACE "scripts\windows\launch-rustingstrata-qwen4-35b-rtx3050.ps1"
+          $source = Get-Content -LiteralPath $path -Raw
+          foreach ($required in @("--ctx", "131072", "--kv", "turbo4", "--spec-type", "ngram-mod", "--gpu", "--addr")) {
+            if (-not $source.Contains($required)) { throw "RustingStrata profile is missing $required" }
           }
