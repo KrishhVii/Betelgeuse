@@ -13,10 +13,11 @@ separate from the repository's validated 12 GiB reference profiles.
   for the same 6 GB of VRAM. Do not plan to use all 6 GB for model weights.
 - 24 GB of system RAM is enough for smaller GGUF models and normal desktop use, but leaves
   limited headroom for large MoE models, Windows, and file cache.
-- The Qwen4-35B-A3B UD-IQ4_XS distribution is documented as 20.5 GB plus 11.5 GB of shards.
-  That exceeds this machine's physical RAM before Windows, context, and runtime overhead.
-  The repository's Qwen4 performance and memory profiles were validated on a 12 GB GPU,
-  not this 6 GB card. **Do not use Qwen4-35B-A3B as the baseline target for this PC.**
+- AtomicChat Qwen4-35B-A3B AD-IQ2_XS is about 24.2 GB decimal across two files. The second
+  file contains the separate PLE / n-gram lookup tensor. This is close to the machine's
+  physical RAM capacity and leaves little room for Windows, context, and runtime overhead.
+  The model card's reported PLE memory test is Linux CPU-only and does not validate Windows
+  memory behavior or RTX 3050 GPU offload. **Do not treat this as a validated profile.**
 - A large page file may prevent some allocation failures, but it does not turn disk into
   practical RAM. Paging model weights from NVMe can make generation extremely slow.
 
@@ -83,36 +84,41 @@ The default GPU layer setting is `auto`; `--fit on` can reduce offload to fit av
 memory while preserving the configured reserve. If your build reports an unrecognized option,
 check `bel-server --help` for that build before changing flags.
 
-## Experimental Qwen4-35B-A3B mode
+## Experimental AtomicChat Qwen4-35B-A3B AD-IQ2_XS mode
 
-Qwen4-35B-A3B is not the recommended starting model for this PC. Its documented UD-IQ4_XS
-files total about 32 GB, which is larger than 24 GB of physical RAM before Windows and runtime
-overhead. The following launcher is an **attempt-to-load profile**, not a promise of usable
-speed or even a successful load on every Windows setup:
+The AtomicChat Qwen4-35B-A3B **AD-IQ2_XS** files total about 24.2 GB decimal (about
+22.6 GiB): shard 1 is about 12.7 GB and shard 2 about 11.5 GB. Shard 2 contains the
+separate PLE / n-gram lookup tensor. This is close to the system's 24 GB physical RAM
+capacity by file size alone, so Windows may page heavily. The model card reports a Linux
+CPU-only memory test, not a Windows or RTX 3050 GPU test. Treat this as an **experimental
+attempt-to-load profile**, not a promise of usable speed or successful loading.
 
-```powershell
-.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
-```
-
-It keeps MoE expert weights in host memory (`-cmoe`), uses a 768 MiB GPU expert cache by
-default, enables mmap-backed lazy loading, starts with a 2K context and 32-token physical
-microbatches, and leaves the GPU layer count on automatic fit. Later GGUF shards are detected
-and supplied automatically. The cache and context can be lowered:
+Download both files from the same Hugging Face revision into one directory, then pass shard 1:
 
 ```powershell
-.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" -MoeCacheMiB 512 -Context 1024 -MicroBatch 16
+.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf"
 ```
 
-If the model pages heavily, the bottleneck is system RAM / storage, not merely the GPU cache.
-A page file can prevent some allocation failures but cannot make a 32 GB model behave like
-a 32 GB RAM machine. Smaller 3B–7B GGUF models remain the practical local-inference choice.
+The launcher detects the second file, keeps routed MoE experts in host memory (`-cmoe`),
+uses mmap-backed lazy loading, Q8_0 KV, automatic GPU fit, and conservative defaults:
+1K context, batch 32, microbatch 16 and a 512 MiB GPU expert cache. These are cautious
+starting values, not measured optimal settings. Confirm in the server log that the separate
+PLE tensor is detected and loaded as expected.
 
+If allocation fails, try:
+
+```powershell
+.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf" -MoeCacheMiB 256 -Context 512 -Batch 32 -MicroBatch 16 -FitTargetMiB 1536
+```
+
+A page file cannot substitute for physical RAM. If Windows pages heavily, generation may be
+extremely slow even when the model eventually loads.
 ### Measure the MoE cache rather than guessing
 
 The repository's cache tuner can benchmark cache size and CPU-miss sharing on Windows:
 
 ```powershell
-.\scripts\windows\tune-rtx3050-moe-cache.ps1 -Model "D:\Models\Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" -MaxCacheMiB 1024 -WarmModelMiB 4096
+.\scripts\windows\tune-rtx3050-moe-cache.ps1 -Model "D:\Models\Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf" -MaxCacheMiB 768 -WarmModelMiB 2048
 ```
 
 It launches several local test runs and saves traces / logs under
