@@ -6,7 +6,7 @@ param(
 
     [string]$RuntimePath,
 
-    [ValidatePattern('^127\\.0\\.0\\.1:[0-9]{1,5}$')]
+    [ValidatePattern('^127\.0\.0\.1:[0-9]{1,5}$')]
     [string]$Address = "127.0.0.1:8080",
 
     [string]$Alias = "qwen4"
@@ -22,7 +22,7 @@ $modelPath = (Resolve-Path -LiteralPath $Model).Path
 # Validate the companion shard when the model uses the standard split-GGUF
 # naming convention. RustingStrata's known-good command accepts shard 1 and
 # resolves the paired file itself, so do not append an unverified --ple flag.
-$split = [regex]::Match($modelPath, '^(.*)-00001-of-(\\d{5})\\.gguf$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+$split = [regex]::Match($modelPath, '^(.*)-00001-of-(\d{5})\.gguf$', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
 if ($split.Success) {
     $secondShard = "$($split.Groups[1].Value)-00002-of-$($split.Groups[2].Value).gguf"
     if (-not (Test-Path -LiteralPath $secondShard -PathType Leaf)) {
