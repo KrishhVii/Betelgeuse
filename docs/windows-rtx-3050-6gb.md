@@ -50,9 +50,11 @@ cmake --preset x64-windows-msvc-cuda-sm86-release
 cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4
 ```
 
-The preset enables CUDA, FlashAttention, CUDA graphs, and native CPU tuning; it targets SM86
-and leaves the Linux-only Inkling engine disabled. This is a build configuration, not a claim
-that every model or acceleration path is supported on Windows.
+The preset enables CUDA, FlashAttention and CUDA graphs for SM86. It also enables AVX2,
+FMA, BMI2 and F16C CPU kernels, while keeping the binary portable across Ryzen x86-64 systems
+rather than compiling only for the CI runner's exact CPU. The Linux-only Inkling engine is
+disabled. This is a build configuration, not a claim that every model or acceleration path
+is supported on Windows.
 
 ## Hardware-aware launch script
 
@@ -69,9 +71,47 @@ Q8_0 KV cache, and automatic fit enabled. You can override the main limits:
 .\scripts\windows\launch-rtx3050.ps1 -Model "D:\Models\your-model.gguf" -Context 2048 -GpuLayers 20
 ```
 
-The default request of up to 99 GPU layers is paired with `--fit on`, allowing the engine to
-reduce offload to fit available memory. If your build reports an unrecognized option, check
-`bel-server --help` for that build before changing flags.
+The default GPU layer setting is `auto`; `--fit on` can reduce offload to fit available
+memory while preserving the configured reserve. If your build reports an unrecognized option,
+check `bel-server --help` for that build before changing flags.
+
+## Experimental Qwen4-35B-A3B mode
+
+Qwen4-35B-A3B is not the recommended starting model for this PC. Its documented UD-IQ4_XS
+files total about 32 GB, which is larger than 24 GB of physical RAM before Windows and runtime
+overhead. The following launcher is an **attempt-to-load profile**, not a promise of usable
+speed or even a successful load on every Windows setup:
+
+```powershell
+.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"
+```
+
+It keeps MoE expert weights in host memory (`-cmoe`), uses a 768 MiB GPU expert cache by
+default, enables mmap-backed lazy loading, starts with a 2K context and 32-token physical
+microbatches, and leaves the GPU layer count on automatic fit. Later GGUF shards are detected
+and supplied automatically. The cache and context can be lowered:
+
+```powershell
+.\scripts\windows\launch-qwen4-35b-rtx3050.ps1 -Model "D:\Models\Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" -MoeCacheMiB 512 -Context 1024 -MicroBatch 16
+```
+
+If the model pages heavily, the bottleneck is system RAM / storage, not merely the GPU cache.
+A page file can prevent some allocation failures but cannot make a 32 GB model behave like
+a 32 GB RAM machine. Smaller 3B–7B GGUF models remain the practical local-inference choice.
+
+### Measure the MoE cache rather than guessing
+
+The repository's cache tuner can benchmark cache size and CPU-miss sharing on Windows:
+
+```powershell
+.\scripts\windows\tune-rtx3050-moe-cache.ps1 -Model "D:\Models\Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" -MaxCacheMiB 1024 -WarmModelMiB 4096
+```
+
+It launches several local test runs and saves traces / logs under
+`%LOCALAPPDATA%\Betelgeuse\moe-cache-tune`. The warm-up is capped at 4 GiB by default so
+the tuner does not read the entire multi-shard model into the Windows file cache. Close other
+GPU-heavy applications first and do not use the computer for GPU workloads during calibration.
+Treat the measured result as specific to that model, driver, workload and current machine state.
 
 ## Recommended starting workflow
 
