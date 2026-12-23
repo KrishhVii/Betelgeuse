@@ -40,6 +40,39 @@ The published Windows installer selects CUDA 13.5 (driver 620+) or CUDA 12.4
 (driver 551.61+) for supported SM86 systems. If automatic selection fails, check the
 driver version before forcing a backend.
 
+## Build a Windows CUDA binary for this GPU
+
+The repository now includes a dedicated CMake preset for the RTX 3050's SM86 architecture.
+From a VS 2022 Developer PowerShell with CMake, Ninja, and a compatible CUDA Toolkit installed:
+
+```powershell
+cmake --preset x64-windows-msvc-cuda-sm86-release
+cmake --build build-x64-windows-msvc-cuda-sm86-release --config Release --parallel 4
+```
+
+The preset enables CUDA, FlashAttention, CUDA graphs, and native CPU tuning; it targets SM86
+and leaves the Linux-only Inkling engine disabled. This is a build configuration, not a claim
+that every model or acceleration path is supported on Windows.
+
+## Hardware-aware launch script
+
+For a local GGUF file, use the new PowerShell launcher:
+
+```powershell
+.\scripts\windows\launch-rtx3050.ps1 -Model "D:\Models\your-model.gguf"
+```
+
+It starts `bel-server` on localhost with a 4K context, moderate batch sizes, FlashAttention,
+Q8_0 KV cache, and automatic fit enabled. You can override the main limits:
+
+```powershell
+.\scripts\windows\launch-rtx3050.ps1 -Model "D:\Models\your-model.gguf" -Context 2048 -GpuLayers 20
+```
+
+The default request of up to 99 GPU layers is paired with `--fit on`, allowing the engine to
+reduce offload to fit available memory. If your build reports an unrecognized option, check
+`bel-server --help` for that build before changing flags.
+
 ## Recommended starting workflow
 
 Start with a small, ordinary GGUF model rather than the 35B MoE benchmark model.
