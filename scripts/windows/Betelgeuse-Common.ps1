@@ -54,7 +54,7 @@ function Get-BetelgeuseModelFiles {
     $prefix = $match.Groups[1].Value
     $suffix = $match.Groups[3].Value
     for ($part = 2; $part -le $count; $part++) {
-        $next = "$prefix-$($part.ToString('D5'))-of-$suffix.gguf"
+        $next = "${prefix}-$($part.ToString('D5'))-of-${suffix}.gguf"
         if (-not (Test-Path -LiteralPath $next -PathType Leaf)) {
             throw "Missing model shard: $next"
         }
