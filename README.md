@@ -200,6 +200,7 @@ Coding agents (OpenCode, Continue, etc.) point at the same base URL with any API
 - [Speculative decoding (DFlash2, DSpark, ngram-mod)](docs/speculative.md)
 - [MLA](docs/mla.md) · [Routing oracle](docs/oracle.md) · [ngram-mod](docs/ngram-mod.md)
 - [Hardware compatibility](docs/hardware.md)
+- [Windows RTX 3050 6 GB profile](docs/windows-rtx-3050-6gb.md) (experimental, unvalidated)
 - [Server and API](tools/server/README.md)
 - [Dashboard and terminal monitor](docs/gui-tui.md)
 - [Benchmarks](docs/benchmarks.md)
