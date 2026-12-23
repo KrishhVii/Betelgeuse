@@ -3,7 +3,7 @@ name: Betelgeuse Windows CUDA GGUF build
 on:
   push:
     branches:
-      - rtx-3050-6gb
+      - 'rtx-3050-6gb*'
   pull_request:
     branches:
       - main
