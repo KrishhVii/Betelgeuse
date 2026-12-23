@@ -90,6 +90,21 @@
     { "name": "x64-windows-sycl-release-f16", "inherits": [ "sycl-base", "release", "sycl_f16" ] },
 
     { "name": "x64-windows-vulkan-debug", "inherits": [ "base", "vulkan", "debug" ] },
-    { "name": "x64-windows-vulkan-release", "inherits": [ "base", "vulkan", "release" ] }
+    { "name": "x64-windows-vulkan-release", "inherits": [ "base", "vulkan", "release" ] },
+    {
+      "name": "x64-windows-msvc-cuda-sm86-release",
+      "inherits": [ "base", "release" ],
+      "cacheVariables": {
+        "GGML_CUDA": "ON",
+        "GGML_CUDA_FA": "ON",
+        "GGML_CUDA_GRAPHS": "ON",
+        "GGML_CUDA_COMPRESSION_MODE": "size",
+        "GGML_NATIVE": "ON",
+        "CMAKE_CUDA_ARCHITECTURES": "86",
+        "LLAMA_BUILD_INKLING2_ENGINE": "OFF",
+        "LLAMA_BUILD_TESTS": "OFF",
+        "LLAMA_BUILD_EXAMPLES": "OFF"
+      }
+    }
   ]
 }
