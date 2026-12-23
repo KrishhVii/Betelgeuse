@@ -17,3 +17,19 @@ Minimums for the validated profiles: 12 GiB VRAM, 16 GB system RAM, NVIDIA drive
 
 See [models](models.md) for per-model configurations and [installation](installation.md)
 for platform notes.
+
+## Windows RTX 3050 6 GB (experimental guidance)
+
+The RTX 3050 6 GB is SM86, so it matches the CUDA architecture of the SM86 package.
+However, the repository's measured profiles use a 12 GiB RTX 3060. A 6 GB card is below
+the validated VRAM minimum and has no performance or maximum-context guarantee.
+
+For a conservative Windows 11 setup with 24 GB system RAM, start with small quantized
+GGUF models, a 2K–4K context, and partial GPU offload. Use the hardware-aware
+`betelgeuse launch` picker where it offers a compatible configuration. Do not apply
+the RTX 3060 Qwen4 expert-cache values or Linux route-pipeline scripts to this machine.
+
+The documented Qwen4-35B-A3B UD-IQ4_XS files total about 32 GB, before runtime and context
+overhead. That is not a suitable baseline for a 24 GB RAM / 6 GB VRAM Windows PC.
+See [the Windows RTX 3050 6 GB guide](windows-rtx-3050-6gb.md) for the conservative workflow
+and limitations.
