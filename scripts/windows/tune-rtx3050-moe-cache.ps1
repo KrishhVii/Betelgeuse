@@ -71,15 +71,13 @@ $serverArgs += @(
     "--fit-target", "$FitTargetMiB"
 )
 
-$tunerArgs = @(
-    $pythonPrefix + @(
-        $tunerPath,
-        "--max-mib", "$MaxCacheMiB",
-        "--warm-mib", "$WarmModelMiB",
-        "--out", $OutputDirectory,
-        "--"
-    ) + @($resolvedServer) + $serverArgs
-)
+$tunerArgs = $pythonPrefix + @(
+    $tunerPath,
+    "--max-mib", "$MaxCacheMiB",
+    "--warm-mib", "$WarmModelMiB",
+    "--out", $OutputDirectory,
+    "--"
+) + @($resolvedServer) + $serverArgs
 
 Write-Host "Calibrating the MoE cache on this Windows / RTX 3050 machine."
 Write-Host "Model:           $resolvedModel"
@@ -89,5 +87,5 @@ Write-Host "Context:         $Context | batch: $Batch | microbatch: $MicroBatch"
 Write-Host "Results:         $OutputDirectory"
 Write-Host "This launches several short local benchmark runs. Close GPU-heavy apps first."
 
-& $python.Source @($tunerArgs[0])
+& $python.Source @tunerArgs
 exit $LASTEXITCODE
