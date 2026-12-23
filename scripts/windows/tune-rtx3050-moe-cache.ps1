@@ -68,7 +68,7 @@ $serverArgs += @(
     "-lzm", "on",
     "-cmoe",
     "--fit", "on",
-    "--fit-target", "$FitTargetMiB"
+    "--fit-target", "$($FitTargetMiB + $MaxCacheMiB)"
 )
 
 $tunerArgs = $pythonPrefix + @(
@@ -81,7 +81,7 @@ $tunerArgs = $pythonPrefix + @(
 
 Write-Host "Calibrating the MoE cache on this Windows / RTX 3050 machine."
 Write-Host "Model:           $resolvedModel"
-Write-Host "Maximum VRAM cache budget: $MaxCacheMiB MiB"
+Write-Host "Maximum VRAM cache budget: $MaxCacheMiB MiB | extra fit headroom: $FitTargetMiB MiB"
 Write-Host "Model warm-up cap:         $WarmModelMiB MiB"
 Write-Host "Context:         $Context | batch: $Batch | microbatch: $MicroBatch"
 Write-Host "Results:         $OutputDirectory"
